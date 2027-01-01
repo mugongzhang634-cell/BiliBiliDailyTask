@@ -36,7 +36,7 @@ namespace Ray.BiliBiliTool.DomainService
         }
 
         /// <summary>
-        /// 月底自动给自己充电
+        /// 月底自动给指定UP主充电
         /// 仅充会到期的B币券，低于2的时候不会充
         /// </summary>
         [LogIntercepter("自动充电")]
@@ -74,13 +74,18 @@ namespace Ray.BiliBiliTool.DomainService
                 return;
             }
 
-            var response = _dailyTaskApi.Charge(couponBalance * 10, _cookieOptions.UserId, _cookieOptions.UserId, _cookieOptions.BiliJct).Result;
+            string targetUpId = string.IsNullOrWhiteSpace(_dailyTaskOptions.ChargeTargetUpId)
+                ? _cookieOptions.UserId
+                : _dailyTaskOptions.ChargeTargetUpId.Trim();
+
+            _logger.LogInformation($"本次自动充电目标UP主UID: {targetUpId}");
+            var response = _dailyTaskApi.Charge(couponBalance * 10, targetUpId, targetUpId, _cookieOptions.BiliJct).Result;
             if (response.Code == 0)
             {
                 if (response.Data.Status == 4)
                 {
-                    _logger.LogInformation("给自己充电成功啦，送的B币券没有浪费哦");
-                    _logger.LogInformation($"本次给自己充值了: {couponBalance * 10}个电池哦");
+                    _logger.LogInformation($"给UP主 {targetUpId} 充电成功啦，送的B币券没有浪费哦");
+                    _logger.LogInformation($"本次给UP主 {targetUpId} 充值了: {couponBalance * 10}个电池哦");
 
                     //获取充电留言token
                     ChargeComments(response.Data.Order_no);
