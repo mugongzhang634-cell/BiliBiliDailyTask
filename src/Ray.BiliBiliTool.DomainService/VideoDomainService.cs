@@ -106,8 +106,8 @@ namespace Ray.BiliBiliTool.DomainService
             }
             else
             {
-                _logger.LogDebug("视频分享失败，原因: {msg}", apiResponse.Message);
-                _logger.LogDebug("开发者提示: 如果是csrf校验失败请检查BILI_JCT参数是否正确或者失效");
+                _logger.LogWarning("视频分享失败，原因: {msg}", apiResponse.Message);
+                _logger.LogWarning("开发者提示: 如果是csrf校验失败请检查BILI_JCT参数是否正确或者失效");
             }
         }
 
