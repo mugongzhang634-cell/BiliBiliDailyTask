@@ -4,8 +4,7 @@ on:
   push:
     branches: [ master ]
   workflow_dispatch:
-  schedule:
-    - cron: '10 6 * * *'
+  # Temporarily paused until Bilibili accepts the runner's API requests.
 
 concurrency:
   group: bilibili-daily-task
@@ -34,6 +33,7 @@ jobs:
       run: dotnet build --configuration Release --no-restore
 
     - name: Run
+      if: github.event_name != 'push'
       env:
         userId: ${{ secrets.USERID }}
         sessData: ${{ secrets.SESSDATA }}
