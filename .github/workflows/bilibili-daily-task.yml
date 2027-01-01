@@ -1,14 +1,15 @@
+
 name: bilibili-daily-task
 
 on:
   push:
-    branches: [ main ]
+    branches: [ master ]
   pull_request:
-    branches: [ main ]
+    branches: [ master ]
   workflow_dispatch:
   schedule:
     - cron: '10 6 * * *'
-    # cron表达式，Actions时区是UTC时间，所以要往前推8个小时,如上表示每天14点10分
+    # 每天北京时间 14:10 自动运行
 
 jobs:
   run-bilibili-tool:
@@ -18,7 +19,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v2
-      
+
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v1
       with:
@@ -26,14 +27,14 @@ jobs:
 
     - name: Install dependencies
       run: dotnet restore
-      
+
     - name: Build
       run: dotnet build --configuration Release --no-restore
-      
+
     - name: Run
       env:
-        userId: ${{secrets.USERID}}
-        sessData: ${{secrets.SESSDATA}}
-        biliJct: ${{secrets.BILIJCT}}
-        otherConfigs: ${{secrets.OTHERCONFIGS}}
+        userId: ${{ secrets.USERID }}
+        sessData: ${{ secrets.SESSDATA }}
+        biliJct: ${{ secrets.BILIJCT }}
+        otherConfigs: ${{ secrets.OTHERCONFIGS }}
       run: dotnet run -p ./src/Ray.BiliBiliTool.Console -userId=${userId} -sessData=${sessData} -biliJct=${biliJct} -closeConsoleWhenEnd=1 ${otherConfigs}
