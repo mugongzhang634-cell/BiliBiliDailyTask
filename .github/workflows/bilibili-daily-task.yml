@@ -5,7 +5,7 @@ on:
     branches: [ master ]
   workflow_dispatch:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '10 6 * * *'
 
 concurrency:
   group: bilibili-daily-task
@@ -13,20 +13,16 @@ concurrency:
 
 jobs:
   run-bilibili-tool:
-    # ARM64 hosted runners use a separate runner pool and network egress.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/dotnet/core/sdk:3.1
 
     env:
       DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
 
     steps:
     - uses: actions/checkout@v4
-
-    - name: Install .NET Core SDK 3.1
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 3.1.426
 
     - name: Show runner architecture
       run: uname -a && dotnet --info
@@ -43,4 +39,4 @@ jobs:
         sessData: ${{ secrets.SESSDATA }}
         biliJct: ${{ secrets.BILIJCT }}
         otherConfigs: ${{ secrets.OTHERCONFIGS }}
-      run: dotnet run -p ./src/Ray.BiliBiliTool.Console -userId=${userId} -sessData=${sessData} -biliJct=${biliJct} -closeConsoleWhenEnd=1 ${otherConfigs}
+      run: dotnet run --project ./src/Ray.BiliBiliTool.Console -userId=${userId} -sessData=${sessData} -biliJct=${biliJct} -closeConsoleWhenEnd=1 ${otherConfigs}
