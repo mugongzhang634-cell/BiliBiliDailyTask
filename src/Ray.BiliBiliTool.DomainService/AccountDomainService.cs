@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Refit;
 using Ray.BiliBiliTool.Agent.Dtos;
 using Ray.BiliBiliTool.Agent.Interfaces;
 using Ray.BiliBiliTool.DomainService.Attributes;
@@ -30,12 +31,45 @@ namespace Ray.BiliBiliTool.DomainService
         [LogIntercepter("登录")]
         public UseInfo LoginByCookie()
         {
-            var apiResponse = _dailyTaskApi.LoginByCookie().Result;
-
-            if (apiResponse.Code != 0 || !apiResponse.Data.IsLogin)
+            BiliApiResponse<UseInfo> apiResponse;
+            try
             {
-                _logger.LogWarning("登录异常，Cookies可能失效了,请仔细检查Github Secrets中DEDEUSERID、SESSDATA、BILI_JCT三项的值是否正确");
-                return null;
+                apiResponse = _dailyTaskApi.LoginByCookie().GetAwaiter().GetResult();
+            }
+            catch (ApiException ex)
+            {
+                string body = ex.Content ?? "(empty response body)";
+                if (body.Length > 1200)
+                {
+                    body = body.Substring(0, 1200) + "...(truncated)";
+                }
+
+                _logger.LogError("Bilibili login HTTP request failed. HTTP status: {status}; response: {body}",
+                    (int)ex.StatusCode, body);
+                throw;
+            }
+
+            if (apiResponse == null)
+            {
+                throw new InvalidOperationException("Bilibili login API returned an empty response. This is a network/API response problem, not proof that the Cookie is invalid.");
+            }
+
+            if (apiResponse.Code != 0)
+            {
+                _logger.LogError("Bilibili login API rejected the request. API code: {code}; message: {message}. Check the API risk-control/network response before replacing the Cookie.",
+                    apiResponse.Code, apiResponse.Message ?? "(no message)");
+                throw new InvalidOperationException("Bilibili login API rejected the request. API code: " + apiResponse.Code + "; message: " + (apiResponse.Message ?? "(no message)"));
+            }
+
+            if (apiResponse.Data == null)
+            {
+                throw new InvalidOperationException("Bilibili login API returned code 0 but no account data. The response format or API behavior may have changed.");
+            }
+
+            if (!apiResponse.Data.IsLogin)
+            {
+                _logger.LogError("Bilibili nav API responded normally but isLogin=false. The request reached Bilibili, but the supplied session was not accepted. Check Cookie field mapping/encoding and session validity; this result alone does not identify which one is wrong.");
+                throw new InvalidOperationException("Bilibili did not accept the session Cookie (isLogin=false).");
             }
 
             _logger.LogInformation("登录成功");
@@ -46,13 +80,13 @@ namespace Ray.BiliBiliTool.DomainService
             _logger.LogInformation("用户名称: {0}", useInfo.GetFuzzyUname());
             _logger.LogInformation("硬币余额: {0}", useInfo.Money);
 
-            if (useInfo.Level_info.Current_level < 6)
+            if (useInfo.Level_info != null && useInfo.Level_info.Current_level < 6)
             {
                 _logger.LogInformation("距离升级到Lv{0}还有: {1}天",
                     useInfo.Level_info.Current_level + 1,
                     (useInfo.Level_info.Next_exp - useInfo.Level_info.Current_exp) / 65);
             }
-            else
+            else if (useInfo.Level_info != null)
             {
                 _logger.LogInformation("当前等级Lv6，经验值为：{0}", useInfo.Level_info.Current_exp);
             }
