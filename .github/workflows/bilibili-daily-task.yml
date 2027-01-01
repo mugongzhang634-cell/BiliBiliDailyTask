@@ -4,20 +4,18 @@ on:
   push:
     branches: [ master ]
   workflow_dispatch:
-  # Temporarily paused: Bilibili is rejecting the GitHub-hosted runner (HTTP 412).
-  # Re-enable schedule after the execution environment is changed/cleared.
+  schedule:
+    - cron: '*/15 * * * *'
 
-# Avoid overlapping requests to Bilibili, especially during troubleshooting.
 concurrency:
   group: bilibili-daily-task
   cancel-in-progress: true
 
 jobs:
   run-bilibili-tool:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    container:
-      image: mcr.microsoft.com/dotnet/core/sdk:3.1
+    # ARM64 hosted runners use a separate runner pool and network egress.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
 
     env:
       DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
@@ -25,14 +23,20 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Install .NET Core SDK 3.1
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 3.1.426
+
+    - name: Show runner architecture
+      run: uname -a && dotnet --info
+
     - name: Install dependencies
       run: dotnet restore
 
     - name: Build
       run: dotnet build --configuration Release --no-restore
 
-    # A push only validates the code. Bilibili login/task requests run on
-    # the daily schedule or when explicitly started with workflow_dispatch.
     - name: Run
       if: github.event_name != 'push'
       env:
