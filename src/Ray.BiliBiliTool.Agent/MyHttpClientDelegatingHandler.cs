@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Ray.BiliBiliTool.Agent
 {
     /// <summary>
-    /// HttpClient切面
+    /// HttpClient diagnostics for Bilibili API responses.
     /// </summary>
     public class MyHttpClientDelegatingHandler : DelegatingHandler
     {
@@ -16,44 +15,30 @@ namespace Ray.BiliBiliTool.Agent
 
         public MyHttpClientDelegatingHandler(ILogger<MyHttpClientDelegatingHandler> logger)
         {
-            this._logger = logger;
+            _logger = logger;
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            //记录请求内容
-            _logger.LogDebug($"[{request.Method}] {request.RequestUri}");
-
-            if (request.Content != null)
-            {
-                _logger.LogDebug(await request.Content.ReadAsStringAsync());
-            }
+            _logger.LogDebug("[{method}] {url}", request.Method, request.RequestUri);
 
             HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
 
-            //记录返回内容
-            if (response.Content != null)
-            {
-                var content = await response.Content.ReadAsStringAsync();
-                _logger.LogDebug(content);
+            string contentType = response.Content?.Headers?.ContentType?.ToString() ?? "(none)";
+            _logger.LogInformation("Bilibili API response: {method} {url} -> HTTP {status}; Content-Type={contentType}",
+                request.Method, request.RequestUri, (int)response.StatusCode, contentType);
 
-                //如果返回不是json格式，则抛异常
-                string msg = "Api返回Content序列化异常，怀疑为不标准返回类型";
-                try
+            if (!response.IsSuccessStatusCode && response.Content != null)
+            {
+                string body = await response.Content.ReadAsStringAsync();
+                if (body.Length > 2000)
                 {
-                    var ob = JsonSerializer.Deserialize<object>(content);
-                    if (ob == null)
-                    {
-                        _logger.LogCritical(msg);
-                        throw new Exception(msg);
-                    }
+                    body = body.Substring(0, 2000) + "...(truncated)";
                 }
-                catch (Exception)
-                {
-                    _logger.LogInformation(msg);
-                    throw;
-                }
+
+                _logger.LogWarning("Bilibili API error response body (max 2000 chars): {body}", body);
             }
+
             return response;
         }
     }
