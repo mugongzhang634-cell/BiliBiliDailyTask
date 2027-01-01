@@ -7,9 +7,15 @@ on:
   schedule:
     - cron: '10 6 * * *'
 
+# Avoid overlapping requests to Bilibili, especially during troubleshooting.
+concurrency:
+  group: bilibili-daily-task
+  cancel-in-progress: true
+
 jobs:
   run-bilibili-tool:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/dotnet/core/sdk:3.1
 
@@ -25,7 +31,10 @@ jobs:
     - name: Build
       run: dotnet build --configuration Release --no-restore
 
+    # A push only validates the code. Bilibili login/task requests run on
+    # the daily schedule or when explicitly started with workflow_dispatch.
     - name: Run
+      if: github.event_name != 'push'
       env:
         userId: ${{ secrets.USERID }}
         sessData: ${{ secrets.SESSDATA }}
