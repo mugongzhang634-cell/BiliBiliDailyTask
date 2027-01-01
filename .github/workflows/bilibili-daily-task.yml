@@ -4,8 +4,8 @@ on:
   push:
     branches: [ master ]
   workflow_dispatch:
-  schedule:
-    - cron: '10 6 * * *'
+  # Temporarily paused: Bilibili is rejecting the GitHub-hosted runner (HTTP 412).
+  # Re-enable schedule after the execution environment is changed/cleared.
 
 # Avoid overlapping requests to Bilibili, especially during troubleshooting.
 concurrency:
