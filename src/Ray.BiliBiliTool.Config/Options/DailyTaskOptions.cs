@@ -23,7 +23,12 @@ namespace Ray.BiliBiliTool.Config.Options
         public string SupportUpIds { get; set; } = "";
 
         /// <summary>
-        /// 每月几号自动为自己充电的[-1,31]，-1表示不指定，默认月底最后一天；0表示不充电
+        /// 自动充电的目标UP主UID；为空时默认给自己充电
+        /// </summary>
+        public string ChargeTargetUpId { get; set; } = "";
+
+        /// <summary>
+        /// 每月几号自动充电的[-1,31]，-1表示不指定，默认月底最后一天；0表示不充电
         /// </summary>
         public int DayOfAutoCharge { get; set; } = -1;
 
