@@ -1,8 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Net.Http;
-using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Ray.BiliBiliTool.Agent;
@@ -24,16 +21,19 @@ namespace Ray.BiliBiliTool.DomainService
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly BiliBiliCookieOptions _biliBiliCookieOptions;
         private readonly IAccountApi _accountApi;
+        private readonly IDailyTaskApi _dailyTaskApi;
 
         public CoinDomainService(ILogger<CoinDomainService> logger,
             IHttpClientFactory httpClientFactory,
             IOptionsMonitor<BiliBiliCookieOptions> biliBiliCookieOptions,
-            IAccountApi accountApi)
+            IAccountApi accountApi,
+            IDailyTaskApi dailyTaskApi)
         {
             _logger = logger;
             _httpClientFactory = httpClientFactory;
             _biliBiliCookieOptions = biliBiliCookieOptions.CurrentValue;
             _accountApi = accountApi;
+            _dailyTaskApi = dailyTaskApi;
         }
 
         /// <summary>
@@ -62,30 +62,17 @@ namespace Ray.BiliBiliTool.DomainService
         /// <returns></returns>
         private int GetDonateCoinExp()
         {
-            //var result = _experienceApi.GetDonateCoinExp().Result;
-            //todo:这里使用Refit调用，连接、获取成功(Status=200)，但是从Content获取Data异常，怀疑和返回内容被gzip压缩有关，但是暂未找到解决办法，下面先通过手动调用手动解压实现
-
-            var client = _httpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Add("Cookie", _biliBiliCookieOptions.ToString());
-
-            HttpResponseMessage result = client.GetAsync(ApiList.needCoin).Result;
-            result.EnsureSuccessStatusCode();
-            var data = result.Content.ReadAsByteArrayAsync().Result;
-
-            // B站该旧接口的响应可能是普通文本，也可能是GZip；不能对所有响应都强制解压。
-            var isGzip = data.Length >= 2 && data[0] == 0x1f && data[1] == 0x8b;
-            var dataStr = isGzip ? ZipHelper.ReadGzip(data) : Encoding.UTF8.GetString(data);
-
-            _logger.LogDebug("调用获取今日投币经验返回: {0}", dataStr);
-
-            ExperienceByDonateCoin re = JsonSerializer.Deserialize<ExperienceByDonateCoin>(dataStr);
-            if (re == null)
+            // 旧接口 https://www.bilibili.com/plus/account/exp.php 已失效（404）。
+            // 使用 B 站当前接口，返回今日投币获得的经验值。
+            var response = _dailyTaskApi.GetTodayCoinExp().Result;
+            if (response == null || response.Code != 0)
             {
-                throw new InvalidOperationException("获取今日投币经验失败：B站接口返回为空。");
+                var message = response == null ? "接口返回为空" : response.Message;
+                throw new InvalidOperationException("获取今日投币经验失败：" + message);
             }
 
-            _logger.LogInformation("今日已获得投币经验: " + re.Number);
-            return re.Number;
+            _logger.LogInformation("今日已获得投币经验: " + response.Data);
+            return response.Data;
         }
         #endregion
     }
