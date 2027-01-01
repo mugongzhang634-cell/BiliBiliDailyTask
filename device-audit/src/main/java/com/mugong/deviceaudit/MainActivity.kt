@@ -6,6 +6,11 @@ import android.os.Build
 import android.provider.Settings
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.Color
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -67,27 +72,57 @@ class MainActivity : Activity() {
             findings += avbAndVabChecks()
             findings += keyChecks()
             findings += traceChecks()
-            val report = buildString {
-                appendLine("ANDROID 环境检测报告")
-                appendLine("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(java.util.Date())}")
-                appendLine("设备：${Build.MANUFACTURER} ${Build.MODEL}")
-                appendLine("Android：${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
-                appendLine("安全补丁：${Build.VERSION.SECURITY_PATCH}")
-                appendLine("=".repeat(34))
-                findings.forEach {
-                    appendLine()
-                    appendLine("[${it.state}] ${it.title}")
-                    appendLine(it.detail)
-                }
-                appendLine()
-                appendLine("说明：这是普通应用权限下的本机只读检查。Root 隐藏、属性 Hook、内核级篡改可能影响结果。")
-                appendLine("“未发现”不等于绝对不存在；“疑似”也不等于已确认。")
-            }
+            val report = renderReport(findings)
             runOnUiThread {
                 output.text = report
                 runButton.isEnabled = true
             }
         }.start()
+    }
+
+
+    private fun isPass(f: Finding): Boolean {
+        return when (f.title) {
+            "设备与系统" -> true
+            "Root / 系统修改痕迹" -> f.state == "未发现"
+            "Bootloader / BL 状态" -> f.state == "属性报告锁定"
+            "AVB / Verified Boot" -> f.state == "属性显示 Verified Boot 为 Green"
+            "Virtual A/B / 动态分区" -> f.state == "已报告支持"
+            "硬件密钥 / Key Attestation 能力" ->
+                f.state == "检测到证明扩展" && f.detail.contains("安全硬件保护：true")
+            "可疑模块 / 注入 / 系统属性" -> f.state == "未发现可见痕迹"
+            else -> false
+        }
+    }
+
+    private fun renderReport(findings: List<Finding>): CharSequence {
+        val passCount = findings.count { isPass(it) }
+        val failCount = findings.size - passCount
+        val out = SpannableStringBuilder()
+        fun line(value: String, color: Int? = null, bold: Boolean = false) {
+            val start = out.length
+            out.append(value).append("\n")
+            if (color != null) out.setSpan(ForegroundColorSpan(color), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (bold) out.setSpan(StyleSpan(Typeface.BOLD), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        line("ANDROID 环境检测报告", Color.BLACK, true)
+        line("${Build.MANUFACTURER} ${Build.MODEL}  ·  Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}", Color.DKGRAY)
+        line("安全补丁：${Build.VERSION.SECURITY_PATCH}", Color.GRAY)
+        line(" ")
+        line("检测概览：${passCount} 项通过   ${failCount} 项异常", Color.BLACK, true)
+        line("✓ 通过     ✕ 异常", Color.rgb(35, 145, 75), true)
+        line("━━━━━━━━━━━━━━━━━━━━", Color.LTGRAY)
+        findings.forEach { f ->
+            val ok = isPass(f)
+            val mark = if (ok) "✓" else "✕"
+            val color = if (ok) Color.rgb(35, 145, 75) else Color.rgb(220, 55, 55)
+            line("$mark  ${f.title}", color, true)
+            line("    ${f.state}", color, true)
+            line(f.detail, Color.DKGRAY)
+            line(" ")
+        }
+        line("检测完成 · ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(java.util.Date())}", Color.GRAY)
+        return out
     }
 
     private fun prop(name: String): String {
@@ -202,7 +237,7 @@ class MainActivity : Activity() {
         )
         val found = suspects.filter { File(it).exists() }
         val props = listOf(
-            "init.svc.zygisk", "persist.sys Magisk", "ro.dalvik.vm.native.bridge",
+            "init.svc.zygisk", "persist.sys.magisk.hide", "ro.dalvik.vm.native.bridge",
             "ro.build.type", "ro.debuggable", "ro.secure", "ro.adb.secure"
         ).map { it to prop(it) }.filter { it.second.isNotBlank() }
         val detail = buildString {
