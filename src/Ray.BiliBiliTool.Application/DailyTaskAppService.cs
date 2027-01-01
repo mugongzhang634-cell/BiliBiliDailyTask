@@ -67,7 +67,7 @@ namespace Ray.BiliBiliTool.Application
             {
                 _logger.LogCritical("登录失败，任务结束。Msg:{msg}\r\n", e.Message);
             }
-            if (userInfo == null) throw new Exception("登录失败，请检查Cookie");//终止流程
+            if (userInfo == null) throw new Exception("登录失败：B站未确认登录状态；若接口返回HTTP 412，请求可能被B站风控拦截，不能据此认定Cookie失效。请查看上方接口响应日志。");//终止流程
             return userInfo;
         }
 
