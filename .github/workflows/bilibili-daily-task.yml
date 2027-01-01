@@ -12,7 +12,8 @@ on:
 
 jobs:
   run-bilibili-tool:
-
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
     runs-on: ubuntu-latest
 
     steps:
