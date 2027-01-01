@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             setBackgroundColor(0xfff0f2f5.toInt())
         }
         body.addView(log, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        page.addView(scroll, LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        page.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(page)
         refresh()
     }
@@ -159,7 +159,7 @@ private object Scheduler {
             if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
         }
         val delay = (next.timeInMillis - now.timeInMillis).coerceAtLeast(0L)
-        val work = PeriodicWorkRequestBuilder<BiliWorker>(24, TimeUnit.HOURS)
+        val work = PeriodicWorkRequestBuilder<BiliWorker>(24, TimeUnit.HOURS, 15, TimeUnit.MINUTES)
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setConstraints(constraints())
             .build()
@@ -268,8 +268,10 @@ private class BiliRunner(private val cookie: String) {
 
         var coinExp = coinToday()
         var balance = before.optDouble("money", 0.0).toInt()
+        val coinBudget = ((50 - coinExp + 9) / 10).coerceIn(0, 5)
         var attempts = 0
-        while (coinExp < 50 && balance > 0 && attempts < 10) {
+        var coinsSent = 0
+        while (coinExp < 50 && balance > 0 && coinsSent < coinBudget && attempts < coinBudget * 3) {
             attempts++
             val v = pickVideo()
             if (donated(v)) continue
@@ -282,6 +284,7 @@ private class BiliRunner(private val cookie: String) {
                 break
             }
             balance--
+            coinsSent++
             Thread.sleep(1000)
             coinExp = coinToday()
             log += "投币成功，今日投币经验 $coinExp/50"
