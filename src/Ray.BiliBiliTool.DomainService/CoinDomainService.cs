@@ -1,14 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Ray.BiliBiliTool.Agent;
-using Ray.BiliBiliTool.Agent.Dtos;
 using Ray.BiliBiliTool.Agent.Interfaces;
-using Ray.BiliBiliTool.Config;
-using Ray.BiliBiliTool.Config.Options;
 using Ray.BiliBiliTool.DomainService.Interfaces;
-using Ray.BiliBiliTool.Infrastructure.Helpers;
 
 namespace Ray.BiliBiliTool.DomainService
 {
@@ -18,20 +11,14 @@ namespace Ray.BiliBiliTool.DomainService
     public class CoinDomainService : ICoinDomainService
     {
         private readonly ILogger<CoinDomainService> _logger;
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly BiliBiliCookieOptions _biliBiliCookieOptions;
         private readonly IAccountApi _accountApi;
         private readonly IDailyTaskApi _dailyTaskApi;
 
         public CoinDomainService(ILogger<CoinDomainService> logger,
-            IHttpClientFactory httpClientFactory,
-            IOptionsMonitor<BiliBiliCookieOptions> biliBiliCookieOptions,
             IAccountApi accountApi,
             IDailyTaskApi dailyTaskApi)
         {
             _logger = logger;
-            _httpClientFactory = httpClientFactory;
-            _biliBiliCookieOptions = biliBiliCookieOptions.CurrentValue;
             _accountApi = accountApi;
             _dailyTaskApi = dailyTaskApi;
         }
