@@ -69,12 +69,20 @@ namespace Ray.BiliBiliTool.DomainService
             client.DefaultRequestHeaders.Add("Cookie", _biliBiliCookieOptions.ToString());
 
             HttpResponseMessage result = client.GetAsync(ApiList.needCoin).Result;
+            result.EnsureSuccessStatusCode();
             var data = result.Content.ReadAsByteArrayAsync().Result;
-            var dataStr = ZipHelper.ReadGzip(data);
+
+            // B站该旧接口的响应可能是普通文本，也可能是GZip；不能对所有响应都强制解压。
+            var isGzip = data.Length >= 2 && data[0] == 0x1f && data[1] == 0x8b;
+            var dataStr = isGzip ? ZipHelper.ReadGzip(data) : Encoding.UTF8.GetString(data);
 
             _logger.LogDebug("调用获取今日投币经验返回: {0}", dataStr);
 
             ExperienceByDonateCoin re = JsonSerializer.Deserialize<ExperienceByDonateCoin>(dataStr);
+            if (re == null)
+            {
+                throw new InvalidOperationException("获取今日投币经验失败：B站接口返回为空。");
+            }
 
             _logger.LogInformation("今日已获得投币经验: " + re.Number);
             return re.Number;
