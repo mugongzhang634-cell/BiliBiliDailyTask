@@ -5,3 +5,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "BiliDailyAssistant"
 include(":app")
+
+include(":device-audit")
+project(":device-audit").projectDir = file("../device-audit")
