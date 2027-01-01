@@ -28,6 +28,12 @@ namespace Ray.BiliBiliTool.Agent.Interfaces
         Task<BiliApiResponse<DailyTaskInfo>> GetDailyTaskRewardInfo();
 
         /// <summary>
+        /// 获取今日投币获得的经验值（替代已失效的旧接口）
+        /// </summary>
+        [Get("/x/web-interface/coin/today/exp")]
+        Task<BiliApiResponse<int>> GetTodayCoinExp();
+
+        /// <summary>
         /// 获取某分区下X日内排行榜
         /// </summary>
         /// <param name="rid"></param>
